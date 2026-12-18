@@ -61,21 +61,38 @@ function TalismanList_TalismanCreator({
   const allAdventurerNameList = allAdventurerList.map(adventurer => adventurer.FullName); 
   allAdventurerNameList.push('');
 
-  const makeAbilityLabel = (ability) => {
+  const formatAbilityLabel = (ability) => {
     if (!ability) return '';
-    const base = ability.GenericName || ability.Name || '(Unknown Ability)';
-    // Name may include placeholders; show raw name plus id for clarity
-    return `${base} (${ability.Id})`;
+    let name = ability.Name || ability.GenericName || '(Unknown Ability)';
+    name = name
+      .replaceAll('{element_owner}', '')
+      .replaceAll('{weapon_owner}', '')
+      .replaceAll('{ability_val0}', String(ability.Val0 ?? 0))
+      .replaceAll('{ability_val1}', String(ability.Val1 ?? 0))
+      .replaceAll('{ability_val2}', String(ability.Val2 ?? 0))
+      .replaceAll('{ability_shift0}', String(ability.Val0 ?? 0))
+      .replaceAll('{ability_cond0}', String(ability.Val0 ?? 0));
+
+    // Clean leftover empty owner markers like "()" "( & )" "(&)" or leading separators.
+    name = name
+      .replace(/\(\s*&\s*\)/g, '')
+      .replace(/\(\s*\/\s*\)/g, '')
+      .replace(/\(\s*\)/g, '')
+      .replace(/^[\s&/\-]+/, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+
+    return name;
   };
 
-  const abilityOptions = [{ id: 0, label: 'None (0)', meta: null }];
+  const abilityOptions = [{ id: 0, label: 'None', meta: null }];
   Object.values(abilityMap)
     .filter(a => a && a.Id)
     .sort((a, b) => {
       const na = (a.GenericName || a.Name || '').localeCompare((b.GenericName || b.Name || ''));
       return na !== 0 ? na : a.Id - b.Id;
     })
-    .forEach(a => abilityOptions.push({ id: a.Id, label: makeAbilityLabel(a), meta: a }));
+    .forEach(a => abilityOptions.push({ id: a.Id, label: formatAbilityLabel(a), meta: a }));
 
   const getAbilityOptionById = (id) => {
     if (!id) return abilityOptions[0];

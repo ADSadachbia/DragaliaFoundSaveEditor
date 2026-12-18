@@ -233,18 +233,26 @@ const getMaxedWyrmprint = (wyrmprintId, wyrmprintDetails, getTime, isFavorite) =
 }
 
 const getAbilityNameFormat = (abilityMeta, adventurerMeta) => {
-    let name = abilityMeta.Name;
-    if (!name.includes("{")) {
-        return name;
-    }
-    const element = adventurerMeta.ElementalType;
-    const weapon = adventurerMeta.WeaponType;
+    let name = abilityMeta?.Name || '';
+    if (!name) return '';
 
-    name = name.replace("{element_owner}", element);
-    name = name.replace("{weapon_owner}", weapon);
-    name = name.replace("{ability_val0}", abilityMeta.Val0);
-    name = name.replace("{ability_val1}", abilityMeta.Val1);
-    name = name.replace("{ability_val2}", abilityMeta.Val2);
+    name = name
+        .replaceAll("{element_owner}", "")
+        .replaceAll("{weapon_owner}", "")
+        .replaceAll("{ability_val0}", String(abilityMeta.Val0 ?? 0))
+        .replaceAll("{ability_val1}", String(abilityMeta.Val1 ?? 0))
+        .replaceAll("{ability_val2}", String(abilityMeta.Val2 ?? 0))
+        .replaceAll("{ability_shift0}", String(abilityMeta.Val0 ?? 0))
+        .replaceAll("{ability_cond0}", String(abilityMeta.Val0 ?? 0));
+
+    name = name
+        .replace(/\(\s*&\s*\)/g, '')
+        .replace(/\(\s*\/\s*\)/g, '')
+        .replace(/\(\s*\)/g, '')
+        .replace(/^[\s&/\-]+/, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+
     return name;
 }
 
