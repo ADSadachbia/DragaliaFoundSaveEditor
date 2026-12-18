@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dragalia Save Editor (Web)</title>
+  <style>
+    :root { --bg:#0f172a; --panel:#111827; --panel2:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --accent:#7c3aed; --accent2:#a78bfa; --ok:#10b981; --err:#ef4444; --border:#374151; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:linear-gradient(180deg,#0b1020,#111827); color:var(--text); }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    h1 { margin: 0 0 6px; font-size: 28px; }
+    .sub { color: var(--muted); margin-bottom: 18px; }
+    .grid { display:grid; grid-template-columns: 1.2fr 1fr; gap:16px; }
+    .panel { background: rgba(17,24,39,0.92); border:1px solid var(--border); border-radius:12px; padding:16px; }
+    .panel h2 { margin:0 0 12px; font-size:18px; }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    label { display:block; font-size: 13px; color: var(--muted); margin-bottom:4px; }
+    input[type="text"], input[type="number"], select { width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); background:#0b1220; color:var(--text); }
+    input[type="file"] { color: var(--muted); max-width:100%; }
+    .field { margin-bottom:10px; }
+    .btn { background: var(--accent); color:white; border:none; padding:10px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
+    .btn:hover { background:#6d28d9; }
+    .btn.secondary { background:#334155; }
+    .btn.secondary:hover { background:#475569; }
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    .actions { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap:10px; }
+    .status { margin-top:10px; padding:10px; border-radius:8px; background:#0b1220; border:1px solid var(--border); color:var(--muted); white-space:pre-wrap; }
+    .status.ok { color: #d1fae5; border-color:#065f46; }
+    .status.err { color: #fee2e2; border-color:#7f1d1d; }
+    .pill { display:inline-block; padding:4px 8px; border-radius:999px; background:#1f2937; color:#cbd5e1; font-size:12px; margin-right:6px; margin-bottom:6px; }
+    .log { height: 260px; overflow:auto; background:#050913; border:1px solid var(--border); border-radius:8px; padding:10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; white-space:pre-wrap; }
+    .small { font-size:12px; color:var(--muted); }
+    .two { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    .three { display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .three,.two { grid-template-columns:1fr; } }
+    code { color:#ddd6fe; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Dragalia Save Editor (Web)</h1>
+    <div class="sub">Versión estática (HTML/JS) para correr en el navegador y hostear gratis en GitHub Pages. No sube tu save a ningún servidor: todo se edita localmente en tu navegador.</div>
+
+    <div class="grid">
+      <div class="panel">
+        <h2>1) Cargar / Exportar save</h2>
+        <div class="field">
+          <label>Archivo de save (.txt / .json)</label>
+          <input type="file" id="savefile" accept=".txt,.json,application/json">
+        </div>
+        <div class="row">
+          <button class="btn" id="btnLoad">Cargar save</button>
+          <button class="btn secondary" id="btnExport">Exportar save</button>
+          <button class="btn secondary" id="btnReset">Quitar save cargado</button>
+        </div>
+        <div id="loadStatus" class="status">Sin save cargado.</div>
+        <div style="margin-top:10px">
+          <span class="pill" id="pillUser">Usuario: -</span>
+          <span class="pill" id="pillChars">Adventurers: -</span>
+          <span class="pill" id="pillDragons">Dragons: -</span>
+          <span class="pill" id="pillTalismans">Talismans: -</span>
+          <span class="pill" id="pillPrints">Wyrmprints: -</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>2) Recursos rápidos</h2>
+        <div class="actions">
+          <button class="btn" onclick="maxResourcePack()">Max mana/rupies/eldwater/wyrmite/tickets</button>
+          <button class="btn secondary" onclick="setResource('mana_point', 10000000)">Mana = 10,000,000</button>
+          <button class="btn secondary" onclick="setResource('coin', 2000000000)">Rupies = 2,000,000,000</button>
+          <button class="btn secondary" onclick="setResource('dew_point', 10000000)">Eldwater = 10,000,000</button>
+          <button class="btn secondary" onclick="setResource('crystal', 710000)">Wyrmite = 710,000</button>
+        </div>
+        <p class="small">Las ediciones se hacen en memoria en tu navegador hasta que exportas.</p>
+      </div>
+
+      <div class="panel">
+        <h2>3) Maxear / Utilidades</h2>
+        <div class="actions">
+          <button class="btn" onclick="maxAdventurers()">Max adventurers existentes</button>
+          <button class="btn" onclick="maxDragons()">Max dragons existentes</button>
+          <button class="btn" onclick="maxWeapons()">Max weapons existentes</button>
+          <button class="btn" onclick="maxWyrmprints()">Max wyrmprints existentes</button>
+          <button class="btn secondary" onclick="addMaterials()">Set materiales a 30,000</button>
+          <button class="btn secondary" onclick="clearTalismans()">Borrar todos los talismans</button>
+        </div>
+        <p class="small">"Maxear" aplica valores altos/seguros sobre los objetos existentes del save.</p>
+      </div>
+
+      <div class="panel">
+        <h2>4) Agregar Talisman (Portrait Wyrmprint) — 3 abilities</h2>
+        <div class="field">
+          <label>Adventurer (portrait)</label>
+          <select id="advSelect"><option value="">Cargando lista...</option></select>
+          <div class="small">Se usa el portrait del adventurer seleccionado.</div>
+        </div>
+        <div class="three">
+          <div class="field">
+            <label>Ability 1</label>
+            <select id="ability1"><option value="0">None (0)</option></select>
+          </div>
+          <div class="field">
+            <label>Ability 2</label>
+            <select id="ability2"><option value="0">None (0)</option></select>
+          </div>
+          <div class="field">
+            <label>Ability 3</label>
+            <select id="ability3"><option value="0">None (0)</option></select>
+          </div>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label>Cantidad</label>
+            <input type="number" id="talismanCount" min="1" max="100" value="1">
+          </div>
+          <div class="field">
+            <label>Filtro rápido de abilities (opcional)</label>
+            <input type="text" id="abilityFilter" placeholder="Escribe para filtrar (ej: critical, skill, dragon)">
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn" id="btnAddTalisman">Agregar talisman(s)</button>
+        </div>
+        <p class="small">Escribe <code>talisman_ability_id_1/2/3</code> (3 slots). Esto soluciona la limitación de 2 slots en la UI original.</p>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:16px;">
+      <h2>Log</h2>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+
+<script>
+let saveData = null;
+let adventurers = [];
+let abilities = [];
+let portraitsByCharaId = new Map();
+let materialsList = [];
+
+const logEl = document.getElementById('log');
+const statusEl = document.getElementById('loadStatus');
+
+function log(msg, type='info') {
+  const t = new Date().toLocaleTimeString();
+  const prefix = type === 'error' ? '[ERROR]' : type === 'ok' ? '[OK]' : '[i]';
+  logEl.textContent += `${t} ${prefix} ${msg}\n`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function setStatus(msg, ok=null) {
+  statusEl.textContent = msg;
+  statusEl.className = 'status' + (ok === true ? ' ok' : ok === false ? ' err' : '');
+}
+function ensureSave() {
+  if (!saveData || !saveData.data) {
+    alert('Primero carga un save.');
+    return false;
+  }
+  return true;
+}
+function getUserName() {
+  return saveData?.data?.user_data?.name ?? '(desconocido)';
+}
+function updatePills() {
+  if (!saveData || !saveData.data) {
+    document.getElementById('pillUser').textContent = 'Usuario: -';
+    document.getElementById('pillChars').textContent = 'Adventurers: -';
+    document.getElementById('pillDragons').textContent = 'Dragons: -';
+    document.getElementById('pillTalismans').textContent = 'Talismans: -';
+    document.getElementById('pillPrints').textContent = 'Wyrmprints: -';
+    return;
+  }
+  const d = saveData.data;
+  const len = (k) => Array.isArray(d[k]) ? d[k].length : 0;
+  document.getElementById('pillUser').textContent = 'Usuario: ' + getUserName();
+  document.getElementById('pillChars').textContent = 'Adventurers: ' + len('chara_list');
+  document.getElementById('pillDragons').textContent = 'Dragons: ' + len('dragon_list');
+  document.getElementById('pillTalismans').textContent = 'Talismans: ' + len('talisman_list');
+  document.getElementById('pillPrints').textContent = 'Wyrmprints: ' + len('ability_crest_list');
+}
+function ensureList(key) {
+  if (!saveData.data[key] || !Array.isArray(saveData.data[key])) saveData.data[key] = [];
+  return saveData.data[key];
+}
+function maxKeyId(list, field) {
+  let m = 0;
+  for (const it of list) {
+    const v = Number(it?.[field] || 0);
+    if (v > m) m = v;
+  }
+  return m;
+}
+
+async function loadJson(path) {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`No se pudo cargar ${path} (${res.status})`);
+  return await res.json();
+}
+
+function renderAbilitySelects() {
+  const filter = document.getElementById('abilityFilter').value.trim().toLowerCase();
+  let items = abilities;
+  if (filter) {
+    items = abilities.filter(a => (a.name||'').toLowerCase().includes(filter) || String(a.id).includes(filter));
+    if (items.length > 2000) items = items.slice(0, 2000);
+  } else {
+    items = abilities.slice(0, 1500);
+  }
+  const selects = ['ability1','ability2','ability3'].map(id => document.getElementById(id));
+  for (const sel of selects) {
+    const prev = sel.value;
+    sel.innerHTML = '';
+    const none = document.createElement('option');
+    none.value = '0'; none.textContent = 'None (0)';
+    sel.appendChild(none);
+    for (const a of items) {
+      const opt = document.createElement('option');
+      opt.value = String(a.id);
+      opt.textContent = `${a.name} (${a.id})`;
+      sel.appendChild(opt);
+    }
+    if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+  }
+}
+
+async function initLists() {
+  try {
+    const [advRaw, abRaw, portraitsRaw, matsRaw] = await Promise.all([
+      loadJson('./data/adventurers.json'),
+      loadJson('./data/abilities.json'),
+      loadJson('./data/portraitWyrmprints.json'),
+      loadJson('./data/materials.json')
+    ]);
+
+    adventurers = (advRaw || [])
+      .filter(a => a && a.FullName && a.FullName !== 'Puppy')
+      .map(a => ({
+        id: Number(a.IdLong ?? a.Id ?? 0),
+        name: a.FullName,
+        title: a.Title || '',
+        element: a.ElementalType || '',
+        weapon: a.WeaponType || ''
+      }))
+      .sort((a,b) => a.name.localeCompare(b.name));
+
+    const advSel = document.getElementById('advSelect');
+    advSel.innerHTML = '';
+    const ph = document.createElement('option');
+    ph.value = ''; ph.textContent = '-- Selecciona adventurer --';
+    advSel.appendChild(ph);
+    for (const a of adventurers) {
+      const opt = document.createElement('option');
+      opt.value = a.name;
+      opt.textContent = `${a.name} [${a.element}/${a.weapon}]`;
+      advSel.appendChild(opt);
+    }
+
+    abilities = (abRaw || []).map(a => {
+      let name = a.Name || '';
+      name = name.replace('{ability_val0}', String(parseInt(a.Val0 ?? 0)));
+      name = name.replace('{ability_val1}', String(parseInt(a.Val1 ?? 0)));
+      name = name.replace('{ability_val2}', String(parseInt(a.Val2 ?? 0)));
+      return { id: Number(a.Id || 0), name, icon: a.AbilityIconName || '' };
+    }).sort((a,b) => a.name.localeCompare(b.name) || a.id - b.id);
+    renderAbilitySelects();
+
+    portraitsByCharaId = new Map();
+    for (const p of (portraitsRaw || [])) {
+      const cid = Number(p.CharaId || 0);
+      if (cid > 0 && !portraitsByCharaId.has(cid)) portraitsByCharaId.set(cid, Number(p.Id || 0));
+    }
+
+    materialsList = Array.isArray(matsRaw) ? matsRaw : [];
+    log(`Listas cargadas (adventurers: ${adventurers.length}, abilities: ${abilities.length}, portraits: ${portraitsByCharaId.size}).`, 'ok');
+  } catch (e) {
+    log('Error cargando datos base: ' + e.message, 'error');
+    setStatus('Error cargando datos base. Si abriste el archivo localmente, usa GitHub Pages o un servidor local estático.', false);
+  }
+}
+
+document.getElementById('abilityFilter').addEventListener('input', renderAbilitySelects);
+
+document.getElementById('btnLoad').addEventListener('click', async () => {
+  const f = document.getElementById('savefile').files[0];
+  if (!f) { alert('Selecciona un archivo primero.'); return; }
+  try {
+    const text = await f.text();
+    const json = JSON.parse(text);
+    if (!json || typeof json !== 'object' || !json.data) throw new Error('El archivo no parece un save válido (falta "data").');
+    saveData = json;
+    setStatus(`Save cargado: ${f.name} | Usuario: ${getUserName()}`, true);
+    log(`Save cargado: ${f.name} (usuario: ${getUserName()})`, 'ok');
+    updatePills();
+  } catch (e) {
+    setStatus('Error al cargar save: ' + e.message, false);
+    log('Error al cargar save: ' + e.message, 'error');
+  }
+});
+
+document.getElementById('btnExport').addEventListener('click', () => {
+  if (!ensureSave()) return;
+  const blob = new Blob([JSON.stringify(saveData, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'savedata_edited.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+  log('Save exportado como savedata_edited.txt', 'ok');
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  saveData = null;
+  updatePills();
+  setStatus('Sin save cargado.', null);
+  log('Save en memoria descartado.', 'info');
+});
+
+function setResource(field, value) {
+  if (!ensureSave()) return;
+  if (!saveData.data.user_data) saveData.data.user_data = {};
+  saveData.data.user_data[field] = Number(value);
+  log(`Campo ${field} seteado a ${Number(value).toLocaleString()}.`, 'ok');
+  updatePills();
+}
+
+function maxResourcePack() {
+  if (!ensureSave()) return;
+  if (!saveData.data.user_data) saveData.data.user_data = {};
+  const u = saveData.data.user_data;
+  u.mana_point = 10000000;
+  u.coin = 2000000000;
+  u.dew_point = 10000000;
+  u.crystal = 710000;
+
+  const tickets = ensureList('summon_ticket_list');
+  let foundSingle = false, foundTen = false, maxKey = 0;
+  for (const t of tickets) {
+    const kid = Number(t.key_id || 0); if (kid > maxKey) maxKey = kid;
+    const id = Number(t.summon_ticket_id || 0);
+    if (id === 10101) { t.quantity = Math.max(Number(t.quantity || 0), 2600); foundSingle = true; }
+    if (id === 10102) { t.quantity = Math.max(Number(t.quantity || 0), 170); foundTen = true; }
+  }
+  if (!foundSingle) tickets.push({key_id:maxKey+200, summon_ticket_id:10101, quantity:2600, use_limit_time:0});
+  if (!foundTen) tickets.push({key_id:maxKey+400, summon_ticket_id:10102, quantity:170, use_limit_time:0});
+
+  log('Recursos principales maxeados (mana/rupies/eldwater/wyrmite/tickets).', 'ok');
+  updatePills();
+}
+
+function maxAdventurers() {
+  if (!ensureSave()) return;
+  const list = ensureList('chara_list');
+  let n = 0;
+  for (const c of list) {
+    c.level = Math.max(Number(c.level || 1), 100);
+    c.additional_max_level = 20;
+    c.exp = 8866950;
+    c.hp_plus_count = 100;
+    c.attack_plus_count = 100;
+    c.limit_break_count = Math.max(Number(c.limit_break_count || 0), 5);
+    c.skill_1_level = Math.max(Number(c.skill_1_level || 1), 4);
+    c.skill_2_level = Math.max(Number(c.skill_2_level || 1), 3);
+    c.ability_1_level = Math.max(Number(c.ability_1_level || 1), 3);
+    c.ability_2_level = Math.max(Number(c.ability_2_level || 1), 3);
+    c.ability_3_level = Math.max(Number(c.ability_3_level || 1), 3);
+    c.burst_attack_level = Math.max(Number(c.burst_attack_level || 1), 2);
+    c.ex_ability_level = 5;
+    c.ex_ability_2_level = 5;
+    c.mana_circle_piece_id_list = Array.from({length:70}, (_,i)=>i+1);
+    n++;
+  }
+  log(`Adventurers maxeados: ${n}.`, 'ok');
+  updatePills();
+}
+
+function maxDragons() {
+  if (!ensureSave()) return;
+  const list = ensureList('dragon_list');
+  let n = 0;
+  for (const d of list) {
+    d.level = 100;
+    d.exp = 1240020;
+    d.hp_plus_count = 50;
+    d.attack_plus_count = 50;
+    d.limit_break_count = Math.max(Number(d.limit_break_count || 4), 5);
+    d.skill_1_level = 2;
+    d.ability_1_level = Math.max(Number(d.ability_1_level || 1), 6);
+    d.ability_2_level = Math.max(Number(d.ability_2_level || 0), 6);
+    n++;
+  }
+  log(`Dragons maxeados: ${n}.`, 'ok');
+  updatePills();
+}
+
+function maxWyrmprints() {
+  if (!ensureSave()) return;
+  const list = ensureList('ability_crest_list');
+  let n = 0;
+  for (const w of list) {
+    w.buildup_count = 50;
+    w.limit_break_count = 4;
+    w.equipable_count = 4;
+    w.hp_plus_count = 50;
+    w.attack_plus_count = 50;
+    n++;
+  }
+  log(`Wyrmprints maxeadas: ${n}.`, 'ok');
+  updatePills();
+}
+
+function maxWeapons() {
+  if (!ensureSave()) return;
+  const list = ensureList('weapon_body_list');
+  let n = 0;
+  for (const w of list) {
+    w.buildup_count = Math.max(Number(w.buildup_count || 0), 90);
+    w.limit_break_count = Math.max(Number(w.limit_break_count || 0), 8);
+    w.limit_over_count = Math.max(Number(w.limit_over_count || 0), 2);
+    w.equipable_count = 4;
+    w.additional_crest_slot_type_1_count = 1;
+    w.additional_crest_slot_type_3_count = 2;
+    w.fort_passive_chara_weapon_buildup_count = 1;
+    n++;
+  }
+  log(`Weapons maxeadas: ${n}.`, 'ok');
+  updatePills();
+}
+
+function addMaterials() {
+  if (!ensureSave()) return;
+  const existing = ensureList('material_list');
+  const byId = new Map();
+  for (const m of existing) byId.set(Number(m.material_id || 0), m);
+  let count = 30000;
+  let added = 0;
+  for (const m of materialsList) {
+    const id = Number(m.Id ?? m.Id_Long ?? 0);
+    if (!id) continue;
+    byId.set(id, { material_id: id, quantity: count });
+    added++;
+  }
+  saveData.data.material_list = Array.from(byId.values());
+  log(`Materiales seteados a ${count.toLocaleString()} (entradas: ${saveData.data.material_list.length}).`, 'ok');
+  updatePills();
+}
+
+function clearTalismans() {
+  if (!ensureSave()) return;
+  if (!confirm('Esto borra todos los talismans del save. ¿Continuar?')) return;
+  saveData.data.talisman_list = [];
+  const parties = saveData.data.party_list || [];
+  for (const party of parties) {
+    for (const unit of (party.party_setting_list || [])) {
+      unit.equip_talisman_key_id = 0;
+    }
+  }
+  log('Talismans borrados y desequipados.', 'ok');
+  updatePills();
+}
+
+function addTalismans() {
+  if (!ensureSave()) return;
+  const advName = document.getElementById('advSelect').value;
+  const id1 = Number(document.getElementById('ability1').value || 0);
+  const id2 = Number(document.getElementById('ability2').value || 0);
+  const id3 = Number(document.getElementById('ability3').value || 0);
+  const count = Math.max(1, Math.min(100, Number(document.getElementById('talismanCount').value || 1)));
+
+  if (!advName) { alert('Selecciona un adventurer.'); return; }
+  const adv = adventurers.find(a => a.name.toLowerCase() === advName.toLowerCase());
+  if (!adv) { alert('Adventurer no encontrado: ' + advName); return; }
+
+  const portraitId = portraitsByCharaId.get(Number(adv.id));
+  if (!portraitId) {
+    alert('No se encontró portrait wyrmprint para: ' + adv.name);
+    return;
+  }
+
+  const list = ensureList('talisman_list');
+  let maxKey = maxKeyId(list, 'talisman_key_id');
+  const now = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < count; i++) {
+    maxKey += 200;
+    list.push({
+      talisman_key_id: maxKey,
+      talisman_id: portraitId,
+      is_lock: 0,
+      is_new: 1,
+      talisman_ability_id_1: id1,
+      talisman_ability_id_2: id2,
+      talisman_ability_id_3: id3,
+      additional_hp: 0,
+      additional_attack: 0,
+      gettime: now
+    });
+  }
+  log(`Agregados ${count} talisman(s) para ${adv.name} (portraitId=${portraitId}) abilities=[${id1}, ${id2}, ${id3}].`, 'ok');
+  updatePills();
+}
+
+document.getElementById('btnAddTalisman').addEventListener('click', addTalismans);
+
+initLists();
+updatePills();
+</script>
+</body>
+</html>
